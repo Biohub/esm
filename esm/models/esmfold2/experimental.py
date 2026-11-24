@@ -48,6 +48,7 @@ from esm.models.esmfold2.layers import (
 # Not circular: model.py's reference to this module is inside ``from_pretrained``.
 from esm.models.esmfold2.model import _IGNORED_FEATURE_KEYS
 from esm.models.hub import HubPreTrainedModel, resolve_model_dir
+from esm.utils.device import supports_amp_autocast
 
 _EPS = 1e-5
 
@@ -985,10 +986,11 @@ class EsmFold2ExperimentalModel(HubPreTrainedModel):
 
         atom_to_token = atom_to_token * atm_mask.long()
 
-        use_amp = ref_pos.device.type == "cuda"
+        device_type = ref_pos.device.type
+        use_amp = supports_amp_autocast(device_type)
         with (
             torch.set_grad_enabled(res_type_soft is not None),
-            torch.amp.autocast("cuda", enabled=use_amp, dtype=torch.bfloat16),
+            torch.amp.autocast(device_type, enabled=use_amp, dtype=torch.bfloat16),
         ):
             # 1. Input embeddings
             x_inputs = self.inputs_embedder(
@@ -1133,7 +1135,7 @@ class EsmFold2ExperimentalModel(HubPreTrainedModel):
             )
 
         # 7. Diffusion sampling (always no_grad; optional seed for parity)
-        with torch.no_grad(), _seed_context(seed):
+        with torch.no_grad(), _seed_context(seed, device_type=ref_pos.device.type):
             structure_output = self.structure_head.sample(
                 z_trunk=z.float(),
                 s_inputs=x_inputs,

@@ -35,8 +35,8 @@ except ImportError:
 try:
     # `@triton.autotune` resolves `driver.active` when it decorates, so importing
     # these without a device raises RuntimeError rather than ImportError.
-    if not torch.cuda.is_available():
-        raise ImportError("no CUDA device; skipping the Triton kernels")
+    if not (torch.cuda.is_available() or torch.xpu.is_available()):
+        raise ImportError("no CUDA/XPU device; skipping the Triton kernels")
 
     from esm.models.esmfold2.kernels import (
         FusedDropoutResidual as _FusedDropoutResidual,
@@ -126,6 +126,12 @@ except Exception:
 
 from esm.models.esmfold2 import rowpair
 from esm.models.esmfold2.config import EsmFold2Config
+from esm.utils.device import (
+    get_rng_state_all,
+    manual_seed_all,
+    set_rng_state_all,
+    supports_amp_autocast,
+)
 
 BACKEND_FUSED = "fused"
 BACKEND_FAST = "fast"
@@ -135,6 +141,7 @@ _VALID_BACKENDS = (None, BACKEND_FUSED, BACKEND_FAST)
 # approximate ones. So a fused-path gate must accept it, and only the gates
 # named ``_fast_*`` below are exclusive to it.
 _KERNEL_BACKENDS = (BACKEND_FUSED, BACKEND_FAST)
+_TRITON_DEVICE_TYPES = ("cuda", "xpu")
 
 # The vendored fused Triton kernels (LN+SwiGLU, trimul-with-residual) operate in
 # bfloat16 only. Single-source that dtype here so every fused-path buffer and
@@ -157,7 +164,7 @@ def _fused_active(module: nn.Module, tensor: Tensor) -> bool:
         TRITON_KERNELS_AVAILABLE
         and getattr(module, "_kernel_backend", None) in _KERNEL_BACKENDS
         and not torch.is_grad_enabled()
-        and tensor.is_cuda
+        and tensor.device.type in _TRITON_DEVICE_TYPES
     )
 
 
@@ -166,7 +173,7 @@ def _fused_pair_stack_active(module: nn.Module, tensor: Tensor) -> bool:
     return (
         TRITON_KERNELS_AVAILABLE
         and getattr(module, "_kernel_backend", None) in _KERNEL_BACKENDS
-        and tensor.is_cuda
+        and tensor.device.type in _TRITON_DEVICE_TYPES
     )
 
 
@@ -2284,8 +2291,11 @@ class DiffusionConditioning(nn.Module):
     def _z_band(self, z_trunk: Tensor, z_rel: Tensor) -> Tensor:
         z = torch.cat([z_trunk.float(), z_rel.float()], dim=-1)
         z = self.z_proj(self.z_input_norm(z))
-        # Gated on device: probing CUDA autocast from a forked CPU rank initialises CUDA.
-        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=z.is_cuda):
+        with torch.autocast(
+            z.device.type,
+            dtype=torch.bfloat16,
+            enabled=supports_amp_autocast(z.device.type),
+        ):
             for block in self.z_transitions:
                 z = z + block(z)
         return z
@@ -2936,7 +2946,7 @@ class DiffusionStructureHead(nn.Module):
                 diff_atom_intermediates = dm_out.get("atom_intermediates")
 
             # Reverse diffusion alignment (Kabsch)
-            with torch.autocast(device_type="cuda", enabled=False):
+            with torch.autocast(device_type=x_noisy.device.type, enabled=False):
                 x_noisy = self._weighted_rigid_align(
                     x_noisy.float(), x_denoised.float(), atom_mask, atom_mask
                 )
@@ -3231,7 +3241,7 @@ class LanguageModelShim(nn.Module):
 
 
 @contextmanager
-def _seed_context(seed: int | None, *, cuda: bool = True):
+def _seed_context(seed: int | None, *, device_type: str, seed_accelerator: bool = True):
     """Temporarily seed Python, NumPy, and PyTorch RNGs."""
     if seed is None:
         yield
@@ -3239,23 +3249,21 @@ def _seed_context(seed: int | None, *, cuda: bool = True):
     py_state = random.getstate()
     np_state = np.random.get_state()
     torch_state = torch.get_rng_state()
-    cuda_states = (
-        torch.cuda.get_rng_state_all() if cuda and torch.cuda.is_available() else None
-    )
+    accelerator_states = get_rng_state_all(device_type) if seed_accelerator else None
     seed = int(seed) % (2**32)
     random.seed(seed)
     np.random.seed(seed)
-    torch.manual_seed(seed)
-    if cuda and torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
+    torch.random.default_generator.manual_seed(seed)
+    if seed_accelerator:
+        manual_seed_all(device_type, seed)
     try:
         yield
     finally:
         random.setstate(py_state)
         np.random.set_state(np_state)
         torch.set_rng_state(torch_state)
-        if cuda_states is not None:
-            torch.cuda.set_rng_state_all(cuda_states)
+        if accelerator_states is not None:
+            set_rng_state_all(device_type, accelerator_states)
 
 
 # ===========================================================================
@@ -3848,17 +3856,21 @@ class FoldingTrunk(nn.Module):
         for block in self.blocks:
             cast(PairUpdateBlock, block).set_chunk_size(chunk_size)
 
-    def compute_dtype(self, dtype: torch.dtype, is_cuda: bool) -> torch.dtype:
+    def compute_dtype(self, dtype: torch.dtype, device_type: str) -> torch.dtype:
         """The dtype the blocks run a ``dtype`` pair in.
 
-        bf16 on CUDA under a fused backend (its bwd kernel requires bf16);
+        bf16 on CUDA/XPU under a fused backend (its bwd kernel requires bf16);
         otherwise the pair's own dtype.
         """
         fused_on = (
             len(self.blocks) > 0
             and getattr(self.blocks[0], "_kernel_backend", None) in _KERNEL_BACKENDS
         )
-        return torch.bfloat16 if is_cuda and fused_on else dtype
+        return (
+            torch.bfloat16
+            if device_type in _TRITON_DEVICE_TYPES and fused_on
+            else dtype
+        )
 
     def forward(
         self,
@@ -3871,7 +3883,7 @@ class FoldingTrunk(nn.Module):
         Ignored outside a row layout, where the blocks never write the input.
         """
         orig_dtype = pair.dtype
-        dtype = self.compute_dtype(orig_dtype, pair.is_cuda)
+        dtype = self.compute_dtype(orig_dtype, pair.device.type)
         if dtype != orig_dtype:
             pair = pair.to(dtype)
         elif rowpair.current_layout() is not None and not inplace:

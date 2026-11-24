@@ -293,6 +293,11 @@ with open("1mht_pred.cif", "w") as f:
 
 > **AMD ROCm users:** use ROCm 6.4 or newer. `esm` requires PyTorch 2.11 or newer.
 
+> **Intel GPU (XPU) users:** pass `device="xpu"` instead of `"cuda"`. `pixi run -e xpu ...`
+> provides XPU PyTorch and Triton (use Pixi 0.82.1+). Reference and portable
+> `fused` kernels support XPU; FlashAttention and the new `fast` optimizations
+> remain CUDA-only.
+
 ### Running ESMFold2 Through the Biohub Platform
 
 Install the `esm` Python package

@@ -77,8 +77,14 @@ def base_requirements(project) -> list[Requirement]:
     return [Requirement(spec) for spec in project["dependencies"]]
 
 
-def test_there_are_no_extras(project):
-    assert "optional-dependencies" not in project
+def test_fused_extra_is_linux_x86_triton(project):
+    (triton,) = [
+        Requirement(spec) for spec in project["optional-dependencies"]["fused"]
+    ]
+    assert canonicalize_name(triton.name) == "triton"
+    assert triton.marker is not None
+    assert triton.marker.evaluate(LINUX_X86)
+    assert not any(triton.marker.evaluate(env) for env in OTHER_PLATFORMS.values())
 
 
 def test_no_unrecognised_project_fields(project):
@@ -103,11 +109,9 @@ def test_transformers_has_the_esmc_port(base_requirements):
     assert transformers.specifier.contains("5.16.0")
 
 
-def test_triton_is_the_only_accelerator_and_linux_x86_only(base_requirements):
+def test_base_install_does_not_force_a_triton_provider(base_requirements):
     found = [r for r in base_requirements if canonicalize_name(r.name) in ACCELERATORS]
-    assert [canonicalize_name(r.name) for r in found] == ["triton"]
-    assert found[0].marker is not None
-    assert found[0].marker.evaluate(LINUX_X86)
+    assert not found
 
 
 @pytest.mark.parametrize("environment", OTHER_PLATFORMS.values(), ids=OTHER_PLATFORMS)

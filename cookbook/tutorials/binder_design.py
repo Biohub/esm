@@ -700,7 +700,7 @@ def fold_and_get_distogram(
         (target_one_hot.repeat(design.size(0), 1, 1), padded_design), dim=1
     )
 
-    with seed_context(seed):
+    with seed_context(seed, device_type=design.device.type):
         output = model(
             **inputs,
             num_diffusion_samples=1,
@@ -1026,7 +1026,7 @@ def design_binder(
     assert "|" not in target_sequence
     assert "|" not in binder_sequence
 
-    with seed_context(seed), torch.device(device):
+    with seed_context(seed, device_type=device), torch.device(device):
         logits = build_initial_soft_sequence_logits(
             binder_sequence, batch_size=batch_size
         )
@@ -1076,7 +1076,7 @@ def design_binder(
         # Recompute the logits -> design transform for a fresh graph.
         design = F.softmax(logits / temperature, dim=-1)
         score_mask = gradient_mask.sum(dim=-1) > 0
-        with seed_context(seed + global_step):
+        with seed_context(seed + global_step, device_type=device):
             plm_loss = compute_esmc_pseudoperplexity_nll(
                 esmc_model=esmc_model,
                 binder_design=design,

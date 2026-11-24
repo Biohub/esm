@@ -5,12 +5,15 @@ import torch
 import torch.nn.functional as F
 
 from esm.models.esmfold2 import layers as L
-from esm.models.esmfold2.kernels import fused_dit
 from esm.models.esmfold2.layers import (
     DiffusionTransformer,
     PairUpdateBlock,
     SWAAtomTransformer,
     Transition,
+)
+
+fused_dit = pytest.importorskip(
+    "esm.models.esmfold2.kernels.fused_dit", exc_type=ImportError
 )
 
 D_ATOM, ATOM_HEADS, ATOM_BLOCKS = 128, 4, 3

@@ -53,6 +53,20 @@ def test_cpu_conversion_runs_the_upcast_path(tiny_esmc):
     assert rel < 0.05, rel
 
 
+@pytest.mark.xpu
+def test_xpu_fp8_fallback_matches_cpu(tiny_esmc):
+    ids = torch.randint(4, 24, (2, 13))
+    convert_esmc_to_fp8_(tiny_esmc)
+    tiny_esmc.bfloat16()
+    with torch.inference_mode(), torch.autocast("cpu", enabled=False):
+        expected = tiny_esmc(input_ids=ids).last_hidden_state.float()
+    tiny_esmc.to("xpu")
+    assert not _has_fp8_gemm(torch.device("xpu"))
+    with torch.inference_mode(), torch.autocast("xpu", dtype=torch.bfloat16):
+        actual = tiny_esmc(input_ids=ids.to("xpu")).last_hidden_state.float().cpu()
+    torch.testing.assert_close(actual, expected, atol=0.03, rtol=0.03)
+
+
 @pytest.mark.gpu
 def test_esmfold2_fp8_backbone_is_fully_fp8(tiny_esmfold2, tiny_esmc):
     """Every ESMC projection must be fp8. The old path converted only

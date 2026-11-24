@@ -52,9 +52,11 @@ dependencies = [
   "pygtrie",
   "dna_features_viewer",
   "accelerate",
-  # CPU-index torch doesn't pull triton in, but the ESMFold2 kernels import it.
-  "triton>=3.6; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
+
+[project.optional-dependencies]
+# CUDA and XPU torch wheels supply their own Triton provider.
+fused = ["triton>=3.6; sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 # Pytest
 [tool.pytest.ini_options]
@@ -62,11 +64,12 @@ addopts = """
   --cov=esm
 	--cov-report term-missing:skip-covered
 	-n auto
-	-m 'not gpu and not manual'
+	-m 'not gpu and not xpu and not manual'
 	--ignore=tests/oss_pytests/test_oss_client.py
 """
 markers = [
   "gpu: requires a CUDA device",
+  "xpu: requires an Intel GPU (XPU) device; run manually on XPU hardware",
   "manual: run by hand, never by CI",
   "merge_only: needs a real published checkpoint (network or staged weights)",
 ]
@@ -146,20 +149,33 @@ cov-test = "pytest -v --junitxml=pytest.xml --cov=esm"
 # esm/models/esmc/kernels.py instead. The wheel is cp312-only.
 # The wheel only loads on torch 2.11 but its metadata says plain `torch`, so pin
 # torch here. Bump the pin and the wheel URL together.
-[tool.pixi.feature.py312.target.linux-64.pypi-dependencies]
+[tool.pixi.feature.cuda-py312.target.linux-64.pypi-dependencies]
 torch = "==2.11.*"
 flash_attn = { url = "https://github.com/evolutionaryscale/wheels/releases/download/py312-pt211-cu13-sm80-90/flash_attn-2.7.4.post1-cp312-cp312-linux_x86_64.whl" }
 
+# Intel GPU: reference inference and portable fused Triton kernels.
+[tool.pixi.feature.xpu]
+platforms = ["linux-64"]
+
+[tool.pixi.feature.xpu.pypi-dependencies]
+torch = { version = "==2.11.*", index = "https://download.pytorch.org/whl/xpu" }
+# torch's XPU wheel depends on this exact package name (not the older
+# `pytorch-triton-xpu`), only published on the xpu index.
+triton-xpu = { version = "*", index = "https://download.pytorch.org/whl/xpu" }
+
 # opt_core: the "fast" / "big" kernels (sm_90a cubins, loaded at run time).
-[tool.pixi.target.linux-64.pypi-dependencies]
+[tool.pixi.feature.cuda.target.linux-64.pypi-dependencies]
 opt-core = { url = "https://github.com/evolutionaryscale/wheels/releases/download/opt-core/v0.5.228.0/opt_core-0.5.228.0-py3-none-any.whl" }
 cuda-bindings = ">=13.3,<14"
 
 [tool.pixi.environments]
-default = {features = ["py312"], solve-group = "default"}
-dev = {features = ["dev", "py312"], solve-group = "default"}
-dev-py313 = {features = ["dev", "py313"], solve-group = "py313"}
-dev-py314 = {features = ["dev", "py314"], solve-group = "py314"}
+default = {features = ["py312", "cuda", "cuda-py312"], solve-group = "default"}
+dev = {features = ["dev", "py312", "cuda", "cuda-py312"], solve-group = "default"}
+dev-py313 = {features = ["dev", "py313", "cuda"], solve-group = "py313"}
+dev-py314 = {features = ["dev", "py314", "cuda"], solve-group = "py314"}
+xpu = {features = ["dev", "xpu", "py312"], solve-group = "xpu"}
+xpu-py313 = {features = ["dev", "xpu", "py313"], solve-group = "xpu-py313"}
+xpu-py314 = {features = ["dev", "xpu", "py314"], solve-group = "xpu-py314"}
 
 [tool.ruff]
 extend-include = ["*.ipynb"]

@@ -23,6 +23,7 @@ from esm.models.esmc.kernels import FLASH_ATTN_INSTALLED, pad_input, unpad_input
 from esm.models.esmc.layers import EsmcRotaryEmbedding, EsmcTransformerStack
 from esm.models.esmc.sae import EsmcSaeLayer
 from esm.models.hub import HubPreTrainedModel, resolve_model_dir
+from esm.utils.device import resolve_default_device
 
 _SAFETENSORS_INDEX = "model.safetensors.index.json"
 _SAFETENSORS_SINGLE = "model.safetensors"
@@ -198,9 +199,8 @@ class EsmcPreTrainedModel(HubPreTrainedModel):
     ) -> Self:
         """Load an ESMC model from a local directory or the HuggingFace Hub.
 
-        ``device`` defaults to CUDA when one is present, and selects the fused
-        kernels as well as the placement: they are CUDA-only, so a model built
-        for the CPU must not use them. Additional keywords override downloaded
+        ``device`` defaults to CUDA, then XPU, then CPU, and determines which
+        fused kernels can be used. Additional keywords override downloaded
         config fields; unknown fields raise ``TypeError``.
         """
         local_dir = resolve_model_dir(
@@ -217,7 +217,7 @@ class EsmcPreTrainedModel(HubPreTrainedModel):
         if attn_implementation is not None:
             config.attn_implementation = attn_implementation
         if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+            device = resolve_default_device()
         # Sets the default device the encoder reads to choose its kernels.
         with torch.device(device):
             return cls._load_pretrained(local_dir, config, device=device, dtype=dtype)

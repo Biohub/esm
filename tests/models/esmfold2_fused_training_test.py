@@ -14,9 +14,9 @@ from esm.models.esmfold2.layers import FoldingTrunk
 D_PAIR = 256
 
 
-def _trunk() -> FoldingTrunk:
+def _trunk(device: str) -> FoldingTrunk:
     torch.manual_seed(0)
-    trunk = FoldingTrunk(n_layers=2, d_pair=D_PAIR).cuda().train()
+    trunk = FoldingTrunk(n_layers=2, d_pair=D_PAIR).to(device).train()
     with torch.no_grad():
         for p in trunk.parameters():
             p.add_(torch.randn_like(p) * 0.05)
@@ -26,7 +26,7 @@ def _trunk() -> FoldingTrunk:
 
 def _grads(trunk: FoldingTrunk, pair: torch.Tensor, mask: torch.Tensor) -> dict:
     x = pair.clone().requires_grad_(True)
-    with torch.autocast("cuda", dtype=torch.bfloat16):
+    with torch.autocast(pair.device.type, dtype=torch.bfloat16):
         out = trunk(x, pair_attention_mask=mask)
     out.float().pow(2).mean().backward()
     grads = {"input": x.grad}
@@ -34,9 +34,17 @@ def _grads(trunk: FoldingTrunk, pair: torch.Tensor, mask: torch.Tensor) -> dict:
     return grads
 
 
-@pytest.mark.gpu
+@pytest.mark.parametrize(
+    "device",
+    [
+        pytest.param("cuda", marks=pytest.mark.gpu),
+        pytest.param("xpu", marks=pytest.mark.xpu),
+    ],
+)
 @pytest.mark.parametrize("n_tokens", [96, 128])
-def test_fused_trunk_trains_every_weight_like_the_reference(monkeypatch, n_tokens):
+def test_fused_trunk_trains_every_weight_like_the_reference(
+    monkeypatch, n_tokens, device
+):
     """128 takes the Triton einsum backward; 96 takes torch.einsum."""
     served = {"trimul": 0, "transition": 0}
     trimul, transition = L._fused_trimul_with_residual, L._FusedLNLinearSwiGLUFunction
@@ -57,14 +65,14 @@ def test_fused_trunk_trains_every_weight_like_the_reference(monkeypatch, n_token
     monkeypatch.setattr(L, "_FusedLNLinearSwiGLUFunction", CountedTransition)
 
     torch.manual_seed(1)
-    pair = torch.randn(1, n_tokens, n_tokens, D_PAIR, device="cuda")
-    mask = torch.ones(1, n_tokens, n_tokens, device="cuda")
+    pair = torch.randn(1, n_tokens, n_tokens, D_PAIR, device=device)
+    mask = torch.ones(1, n_tokens, n_tokens, device=device)
     mask[:, -8:, :] = 0
     mask[:, :, -8:] = 0
 
-    ref = _grads(_trunk(), pair, mask)
+    ref = _grads(_trunk(device), pair, mask)
     assert served == {"trimul": 0, "transition": 0}
-    trunk = _trunk()
+    trunk = _trunk(device)
     trunk.set_kernel_backend("fused")
     got = _grads(trunk, pair, mask)
     # >=: activation checkpointing replays each block's forward in backward.

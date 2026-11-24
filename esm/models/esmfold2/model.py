@@ -58,6 +58,7 @@ from esm.models.esmfold2.layers import (
     warn_fast_trimul_refused,
 )
 from esm.models.hub import HubPreTrainedModel, resolve_model_dir
+from esm.utils.device import empty_cache, supports_amp_autocast
 
 _EPS = 1e-6
 
@@ -279,7 +280,11 @@ class ConfidenceHead(nn.Module):
         # FoldingTrunk handles the bf16 cast internally during inference so
         # each block's fused trimul engages. In-place residual avoids an
         # extra fp32 pair allocation.
-        with torch.amp.autocast("cuda", enabled=pair.is_cuda, dtype=torch.bfloat16):
+        with torch.amp.autocast(
+            pair.device.type,
+            enabled=supports_amp_autocast(pair.device.type),
+            dtype=torch.bfloat16,
+        ):
             pair_delta = self.folding_trunk(pair, pair_attention_mask=pair_mask)
         pair.add_(pair_delta.float())
         del pair_delta
@@ -395,7 +400,7 @@ class ConfidenceHead(nn.Module):
         pair_mask = (
             rowpair.rows_of(mask, layout)[:, :, None].float() * mask[:, None, :].float()
         )
-        trunk_dtype = self.folding_trunk.compute_dtype(torch.float32, z.is_cuda)
+        trunk_dtype = self.folding_trunk.compute_dtype(torch.float32, z.device.type)
 
         singles: list[Tensor] = []
         scores: list[dict] = []
@@ -425,7 +430,11 @@ class ConfidenceHead(nn.Module):
             )
             for lo, hi in row_bands(R):
                 trunk_in[:, lo:hi] = pair_band(lo, hi)[0]
-            with torch.amp.autocast("cuda", enabled=z.is_cuda, dtype=torch.bfloat16):
+            with torch.amp.autocast(
+                z.device.type,
+                enabled=supports_amp_autocast(z.device.type),
+                dtype=torch.bfloat16,
+            ):
                 trunk_out = self.folding_trunk(
                     trunk_in, pair_attention_mask=pair_mask[i : i + 1], inplace=True
                 )
@@ -1125,7 +1134,7 @@ class EsmFold2Model(HubPreTrainedModel):
         self.esmc.to("cpu")
         self._esmc_parked = True
         # Back to the driver, not the pool: cuSOLVER's handle allocates outside it.
-        torch.cuda.empty_cache()
+        empty_cache(self.device.type)
 
     def _msa_inputs(
         self,
@@ -1175,7 +1184,11 @@ class EsmFold2Model(HubPreTrainedModel):
         if self._esmc_parked:
             self.esmc.to(self.device)
             self._esmc_parked = False
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+        with torch.autocast(
+            self.device.type,
+            dtype=torch.bfloat16,
+            enabled=supports_amp_autocast(self.device.type),
+        ):
             return compute_lm_hidden_states(
                 self.esmc,
                 input_ids,
@@ -1912,8 +1925,9 @@ class EsmFold2Model(HubPreTrainedModel):
         ).unsqueeze(-1)
         atom_to_token = atom_to_token * atm_mask.long()
 
-        use_amp = ref_pos.device.type == "cuda"
-        with torch.amp.autocast("cuda", enabled=use_amp, dtype=torch.bfloat16):
+        device_type = ref_pos.device.type
+        use_amp = supports_amp_autocast(device_type)
+        with torch.amp.autocast(device_type, enabled=use_amp, dtype=torch.bfloat16):
             x_inputs = self.inputs_embedder(
                 aatype=res_type_oh,
                 profile=profile.float(),
@@ -1965,7 +1979,7 @@ class EsmFold2Model(HubPreTrainedModel):
                 max_inference_sigma=max_inference_sigma,
             )
 
-        with torch.amp.autocast("cuda", enabled=use_amp, dtype=torch.bfloat16):
+        with torch.amp.autocast(device_type, enabled=use_amp, dtype=torch.bfloat16):
             # CP (sharded pair-init): build z_init / rel_pos / token_bonds directly
             # as 2-D-sharded DTensors so the full L×L pair is never resident on any
             # rank (the init-phase peak that made CP OOM at short L). Installed with
