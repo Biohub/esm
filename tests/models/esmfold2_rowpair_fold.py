@@ -19,7 +19,7 @@ from esm.models.esmfold2 import (
 )
 from tests.conftest import _protein_of_length
 
-GPU_MODEL = "biohub/ESMFold2-Fast"
+GPU_MODEL = "biohub/ESMFold2.1-Fast"
 GPU_CHAINS = (200, 200, 200)
 
 

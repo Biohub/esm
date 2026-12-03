@@ -444,7 +444,7 @@ def test_passthrough_attributes(adapter, tiny_esmfold2):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: EsmFold2HFAdapter.from_pretrained("biohub/ESMFold2"),
+        lambda: EsmFold2HFAdapter.from_pretrained("biohub/ESMFold2.1"),
         lambda: EsmFold2HFAdapter(object()).trunk(),
     ],
 )

@@ -26,8 +26,8 @@ from tests.conftest import (
     CCD_SUBSET_FILE,
     ESMC_300M_REPO,
     ESMC_300M_STAGED_DIR,
+    ESMFOLD2_CCD_REPO,
     ESMFOLD2_CCD_REVISION,
-    ESMFOLD2_REPO,
     ESMFOLD2_SEQUENCES,
     REFERENCE_DIR,
     SEQUENCES,
@@ -195,7 +195,7 @@ def protein_ref_pos() -> None:
 def ccd_subset() -> None:
     """Rewrite the CCD subset the tests load, from the pinned full release."""
     full_path = hf_hub_download(
-        ESMFOLD2_REPO, "ccd.pkl", revision=ESMFOLD2_CCD_REVISION
+        ESMFOLD2_CCD_REPO, "ccd.pkl", revision=ESMFOLD2_CCD_REVISION
     )
     with open(full_path, "rb") as f:
         full = pickle.load(f)

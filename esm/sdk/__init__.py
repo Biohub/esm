@@ -52,7 +52,7 @@ def esmc_client(
 
 
 def esmfold2_client(
-    model="esmfold2-fast-2026-05",
+    model="esmfold2.1-fast",
     url="https://biohub.ai",
     token=os.environ.get("ESM_API_KEY", ""),
     request_timeout: int | None = 125,

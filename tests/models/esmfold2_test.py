@@ -2,7 +2,7 @@
 
 Structural tests run on CPU against a tiny randomly-initialised model with
 synthetic LM states, so no 6B PLM backbone is needed. Published-weight tests use
-biohub/ESMFold2 and skip when the Hub is unreachable. GPU tests are marked
+biohub/ESMFold2.1 and skip when the Hub is unreachable. GPU tests are marked
 ``gpu``.
 """
 

@@ -53,6 +53,7 @@ def load_ccd(cache_dir: Path | str | None = None) -> dict:
         pkl_path = cache_dir / "ccd.pkl"
     else:
         try:
+            # The shared CCD asset is hosted with the original release.
             pkl_path = Path(
                 hf_hub_download(repo_id="biohub/ESMFold2", filename="ccd.pkl")
             )

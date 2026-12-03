@@ -34,10 +34,11 @@ TINY_ESMC = dict(
 TINY_SEQUENCES = ["MQIFVKTLTGKT", "MKV"]
 
 ESMC_300M_REPO = "biohub/ESMC-300M"
-ESMFOLD2_REPO = "biohub/ESMFold2"
+ESMFOLD2_REPO = "biohub/ESMFold2.1"
 ESMFOLD2_EXPERIMENTAL_REPO = "biohub/ESMFold2-Experimental"
 #: ``PROTEIN_REF_POS`` is a frozen copy of this snapshot. Move both or neither,
 #: and never track ``main``: the release changes per-residue atom ordering.
+ESMFOLD2_CCD_REPO = "biohub/ESMFold2"
 ESMFOLD2_CCD_REVISION = "69869f737beffec5294845ede23db5fc0b4f509e"
 #: Every CCD entry the suite reads, cut from ``ESMFOLD2_CCD_REVISION`` by
 #: ``regenerate_reference ccd_subset``: the full release is 417 MB and needs the Hub.
@@ -47,7 +48,7 @@ CCD_SUBSET_CODES = (
     *("UNK", "NAG", "BMA", "HEM"),
 )
 # The ESMFold2 weights in the upstream transformers layout. A staging repo:
-# biohub/ESMFold2 has not been republished through their converter yet.
+# biohub/ESMFold2.1 has not been republished through their converter yet.
 ESMFOLD2_HF_PORT_REPO = "Rocketknight1/ESMFold2-merged-temp"
 #: Subdirectory holding this model under ``$ESM_ESMC_WEIGHTS_ROOT``.
 ESMC_300M_STAGED_DIR = "ESMC-300M"

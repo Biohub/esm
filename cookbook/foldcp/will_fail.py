@@ -28,7 +28,7 @@ spi = StructurePredictionInput(  # 5xgo
 torch.cuda.reset_peak_memory_stats()
 
 model = (
-    EsmFold2Model.from_pretrained("biohub/ESMFold2", esmc_precision="bf16")
+    EsmFold2Model.from_pretrained("biohub/ESMFold2.1", esmc_precision="bf16")
     .cuda()
     .eval()
 )

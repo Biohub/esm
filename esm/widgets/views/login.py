@@ -19,7 +19,7 @@ def create_login_ui(client_container: ClientInitContainer):
         <a href="https://biohub.org/terms-of-use/" target="_blank">Terms of Service</a>
         and generate an access token via the
         <a href="https://biohub.ai/" target="_blank">Biohub Platform</a>.
-        The console also provides a comprehensive list of models available to each user.</p>
+        The <a href="https://biohub.ai/api-access/rate-limits" target="_blank">Rate Limits page</a> also lists the models available to each user.</p>
         <p><strong>Local:</strong> Self-hosted solution that supports the <code>esm3-sm-open-v1</code> model exclusively.
         A GPU-enabled instance is recommended for running the model locally. All data processing with the Local API is conducted on the user's machine, ensuring that no data is transmitted to EvolutionaryScale servers.</p>
     </div>
@@ -52,7 +52,7 @@ def create_login_ui(client_container: ClientInitContainer):
 
     # If not logged in, show login form
     forge_info = widgets.HTML(
-        value="<p>Copy a token from your <a href='https://biohub.ai/developer-console/api-keys'>Biohub developer console</a> and paste it below:</p>"
+        value="<p>Copy a token from the <a href='https://biohub.ai/api-access/api-keys'>API Access page</a> on the Biohub Platform and paste it below:</p>"
     )
     forge_token_input = widgets.Text(
         description="Token:",
@@ -96,7 +96,7 @@ def create_login_ui(client_container: ClientInitContainer):
     )
 
     forge_model_selection_info = widgets.HTML(
-        value="<p>Enter the model name from the <a href='https://biohub.ai/developer-console/rate-limits'>Biohub developer console</a> that you would like to use:</p>"
+        value="<p>Enter the model name from the <a href='https://biohub.ai/api-access/rate-limits'>Rate Limits page</a> that you would like to use:</p>"
     )
 
     model_selection_header = widgets.HTML(value="<h3>Select a Model</h3>")
