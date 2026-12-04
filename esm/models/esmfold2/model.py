@@ -4,7 +4,7 @@ Quickstart::
 
     from transformers import EsmFold2Model
 
-    model = EsmFold2Model.from_pretrained("biohub/ESMFold2").cuda().eval()
+    model = EsmFold2Model.from_pretrained("biohub/ESMFold2.1").cuda().eval()
     open("ubq.pdb", "w").write(model.infer_protein_as_pdb("MQIFVKTLTGKT..."))
 
 For multi-chain / ligand / MSA inputs see ``ESMFold2InputBuilder`` in the

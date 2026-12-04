@@ -522,7 +522,7 @@ class FoldingConfig:
         0, dropout is applied.
     lm_mask_pct (float | None): (ESMFold2) Fraction of sequence residues randomly
         masked before the PLM backbone. If not provided, defaults to 0.1 for
-        ESMFOLD2_FAST and 0.0 for ESMFOLD2
+        ESMFold2 Fast models and 0.0 for other models
     msa_max_depth (int | None): (ESMFold2) Number of MSA rows randomly subsampled
         each loop. Set to null to disable (sets msa_subsample_at_inference to
         False).

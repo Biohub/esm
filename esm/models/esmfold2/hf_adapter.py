@@ -168,7 +168,7 @@ class EsmFold2HFAdapter(torch.nn.Module):
     ) -> "EsmFold2HFAdapter":
         """Our ``from_pretrained`` signature, backed by theirs.
 
-        The checkpoint must already be in the upstream layout; ``biohub/ESMFold2``
+        The checkpoint must already be in the upstream layout; ``biohub/ESMFold2.1``
         needs their offline converter run over it first.
         """
         if not load_esmc:

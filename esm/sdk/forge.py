@@ -47,10 +47,9 @@ from esm.utils.compression import compress_state_dict
 from esm.utils.constants.api import ACCEPT_ES_PICKLE
 from esm.utils.constants.models import (
     DEFAULT_ESMFOLD2_FAST_LM_MASK_PCT,
-    ESMFOLD2,
     ESMFOLD2_CUTOFF_2025,
-    ESMFOLD2_FAST,
     ESMFOLD2_MAX_MSA_SEQS,
+    is_esmfold2_fast,
 )
 from esm.utils.misc import deserialize_tensors, maybe_list, maybe_tensor, to_float32
 from esm.utils.msa import MSA
@@ -74,14 +73,14 @@ MSAInput: TypeAlias = Union[
 
 
 def _resolve_lm_mask_pct(lm_mask_pct: float | None, model_name: str | None) -> float:
-    f"""
-    An explicit value is always honored. When unset (``None``),
-    {ESMFOLD2_FAST} (or no model name) defaults to 0.1,
-    {ESMFOLD2} defaults to 0.0.
+    """An explicit value is always honored.
+
+    When unset (``None``), an ESMFold2 Fast model, or no model name, defaults to 0.1;
+    every other model defaults to 0.0.
     """
     if lm_mask_pct is not None:
         return lm_mask_pct
-    is_fast_or_default = model_name is None or model_name == ESMFOLD2_FAST
+    is_fast_or_default = model_name is None or is_esmfold2_fast(model_name)
     return DEFAULT_ESMFOLD2_FAST_LM_MASK_PCT if is_fast_or_default else 0.0
 
 
@@ -264,7 +263,7 @@ class SequenceStructureForgeInferenceClient(_BaseForgeInferenceClient):
         if msa is None:
             request["msa"] = None
         elif isinstance(msa, MSA):
-            if model_name == ESMFOLD2_FAST:
+            if is_esmfold2_fast(model_name):
                 warnings.warn(
                     f"Model '{model_name}' was not trained with MSA and will ignore "
                     "the provided MSA. Remove the MSA to suppress this warning.",
@@ -526,7 +525,7 @@ class SequenceStructureForgeInferenceClient(_BaseForgeInferenceClient):
         for seq in all_atom_input.sequences:
             if not isinstance(seq, ProteinInput) or seq.msa is None:
                 continue
-            if model_name == ESMFOLD2_FAST:
+            if is_esmfold2_fast(model_name):
                 warnings.warn(
                     f"Model '{model_name}' was not trained with MSA and will ignore "
                     "any MSA provided in ProteinInput. Remove the MSA to suppress this warning.",

@@ -8,7 +8,7 @@ ESMFold2 runs the expensive Pairformer/attention math through a selectable
 **kernel backend**, chosen with:
 
 ```python
-model = ESMFold2Model.from_pretrained("biohub/ESMFold2").cuda().eval()
+model = ESMFold2Model.from_pretrained("biohub/ESMFold2.1").cuda().eval()
 model.set_kernel_backend(None | "fused")
 ```
 
@@ -47,7 +47,7 @@ None beyond this ESM package
 ### Usage
 
 ```python
-model = ESMFold2Model.from_pretrained("biohub/ESMFold2").cuda().eval()
+model = ESMFold2Model.from_pretrained("biohub/ESMFold2.1").cuda().eval()
 model.set_kernel_backend(None) # optional
 ```
 
@@ -82,7 +82,7 @@ The "fused" backend needs Triton 3, which `pip install esm` installs on Linux x8
 ### Usage
 
 ```python
-model = ESMFold2Model.from_pretrained("biohub/ESMFold2").cuda().eval()
+model = ESMFold2Model.from_pretrained("biohub/ESMFold2.1").cuda().eval()
 model.set_kernel_backend("fused")
 ```
 

@@ -27,7 +27,7 @@ from esm.sdk.forge import ForgeBatchClient
 sequences = ["MKTAYIAKQRQISFVKSHFSRQ", "GSHMASMTGGQQMGRGS"]
 
 with ForgeBatchClient(
-    token=os.environ["ESM_API_KEY"], model="esmfold2-fast-2026-05"
+    token=os.environ["ESM_API_KEY"], model="esmfold2.1-fast"
 ) as client:
     submission = client.fold.submit(
         requests=[FoldRequest(sequence=sequence) for sequence in sequences]
@@ -209,7 +209,7 @@ to avoid blocking the event loop while making requests or polling for completion
 
 ```python
 async with ForgeBatchClient(
-    token=os.environ["ESM_API_KEY"], model="esmfold2-fast-2026-05"
+    token=os.environ["ESM_API_KEY"], model="esmfold2.1-fast"
 ) as client:
     submission = await client.fold.async_submit(
         requests=[FoldRequest(sequence=sequence) for sequence in sequences],

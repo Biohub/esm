@@ -37,7 +37,7 @@ sharded = int(os.environ.get("WORLD_SIZE", "1")) > 1
 if sharded:
     dist.init_process_group("nccl")
 
-model = EsmFold2Model.from_pretrained("biohub/ESMFold2-Fast").cuda().eval()
+model = EsmFold2Model.from_pretrained("biohub/ESMFold2.1-Fast").cuda().eval()
 model.set_kernel_backend("fast")
 model.set_memory_mode("big", shard_rows=sharded)
 model.set_chunk_size(None)

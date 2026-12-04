@@ -16,7 +16,7 @@ from esm.models.esmfold2.hf_checkpoint import drop_undeclared
 CONFIG_NAME = "config.json"
 
 # Published ESMFold2 checkpoints on the HuggingFace Hub.
-ESMFOLD2_HF_REPO = "biohub/ESMFold2"
+ESMFOLD2_HF_REPO = "biohub/ESMFold2.1"
 ESMFOLD2_EXPERIMENTAL_HF_REPO = "biohub/ESMFold2-Experimental"
 
 # ---------------------------------------------------------------------------

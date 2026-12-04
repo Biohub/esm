@@ -4,7 +4,7 @@
 # A world model of protein biology: ESMC, ESMFold2, & ESM Atlas
 
 
-[ESMC & ESMFold2 Preprint](https://www.biorxiv.org/content/10.64898/2026.06.03.729735) &sdot;  [Atlas](https://biohub.ai/esm/protein/atlas) &sdot; [Tutorials](https://github.com/Biohub/esm/tree/main/cookbook/tutorials) &sdot; [Slack](https://bit.ly/esm-slack)<br>
+[ESMC & ESMFold2 Preprint](https://www.biorxiv.org/content/10.64898/2026.06.03.729735) &sdot;  [Atlas](https://biohub.ai/esm/protein/atlas) &sdot; [Tutorials](https://github.com/Biohub/esm/tree/main/cookbook/tutorials) &sdot; [Community Showcase](https://docs.biohub.ai/community/esm-community-showcase?utm_source=ghcommunity&utm_medium=forum&utm_campaign=esm-showcase) &sdot; [Slack](https://bit.ly/esm-slack)<br>
 </div>
 
 We are releasing a world model for protein biology: a scientific engine for prediction, design, and discovery. Built on the latest generation of Evolutionary Scale Modeling (ESM), this system learns from the protein sequences produced by evolution and uses that knowledge to represent, map, predict, and design proteins across scales — from atomic interactions to evolutionary relationships spanning billions of years. The system includes three artifacts: ESMC, ESMFold2, and ESM Atlas.
@@ -18,7 +18,7 @@ We are releasing a world model for protein biology: a scientific engine for pred
 
 
 
-**[ESMFold2](https://huggingface.co/biohub/ESMFold2)**, built on the ESMC 6B model, is a state-of-the-art structure prediction model that has been validated for the design of protein-protein interactions. ESMFold2 surpasses other models in DockQ pass-rate on Foldbench protein-protein and antibody-antigen complexes, and can be used in single-sequence mode for an order of magnitude speedup in folding.
+**[ESMFold2](https://huggingface.co/biohub/ESMFold2.1)**, built on the ESMC 6B model, is a state-of-the-art structure prediction model that has been validated for the design of protein-protein interactions. ESMFold2 surpasses other models in DockQ pass-rate on Foldbench protein-protein and antibody-antigen complexes, and can be used in single-sequence mode for an order of magnitude speedup in folding.
 
 <div align="center">
   <img src="_assets/esmfold2_folding.png" width="60%"/>
@@ -131,7 +131,7 @@ output = model(**inputs, output_hidden_states=True)
 ### Running ESMC Through the Biohub Platform
 <a name="running-esmc-through-biohub-platform"></a>
 
-The code below shows how to access ESMC using the Biohub Platform. API tokens can be created in the [developer console](https://biohub.ai/developer-console/api-keys).
+The code below shows how to access ESMC using the Biohub Platform. API tokens can be created on the [API Access](https://biohub.ai/api-access/api-keys) page.
 
 Note that our API migrated from forge.evolutionaryscale.ai to [biohub.ai](https://biohub.ai), so some code classes reference “Forge”.
 
@@ -226,11 +226,11 @@ For a tutorial on using SAEs using the Biohub Platform, see [here](https://githu
 <a name="esmfold2"></a>
 
 
-[ESMFold2](https://huggingface.co/biohub/ESMFold2) is a state-of-the-art protein structure prediction model that combines ESMC (6B parameter) language model embeddings with a diffusion-based structure prediction architecture.
+[ESMFold2](https://huggingface.co/biohub/ESMFold2.1) is a state-of-the-art protein structure prediction model that combines ESMC (6B parameter) language model embeddings with a diffusion-based structure prediction architecture.
 
 The model predicts high-resolution, all-atom 3D protein structures directly from amino acid sequences, with optional multiple sequence alignment (MSA) input for enhanced accuracy on challenging targets. ESMFold2 achieves state-of-the-art performance matching or exceeding AlphaFold3 across diverse evaluation datasets, while offering improved computational efficiency through optimized diffusion sampling and architectural innovations.
 
-Codebase, model weights, and model variants for ESMFold2 are available through [Hugging Face](https://huggingface.co/biohub/ESMFold2)
+Codebase, model weights, and model variants for ESMFold2 are available through [Hugging Face](https://huggingface.co/biohub/ESMFold2.1)
 
 ### Running ESMFold2 Through Hugging Face
 <a name="running-esmfold2-through-hugging-face"></a>
@@ -262,7 +262,7 @@ HHAI_SEQ = (
     "YKVHPSTSQAYKQFGNSVVINVLQYIAYNIGSSLNFKPY"
 )
 
-model = EsmFold2Model.from_pretrained("biohub/ESMFold2", device="cuda").eval()
+model = EsmFold2Model.from_pretrained("biohub/ESMFold2.1", device="cuda").eval()
 
 spi = StructurePredictionInput(
     sequences=[
@@ -312,7 +312,7 @@ from esm.utils.structure.input_builder import ProteinInput, StructurePredictionI
 Call the inference client with the selected model of choice and replace <your API token> with your token name.
 
 ```py
-client = SequenceStructureForgeInferenceClient(model="esmfold2-fast-2026-05", url="https://biohub.ai", token="<your API token>")
+client = SequenceStructureForgeInferenceClient(model="esmfold2.1-fast", url="https://biohub.ai", token="<your API token>")
 
 # Human carbonic anhydrase II (PDB 2CBA)
 ca2_sequence = (
