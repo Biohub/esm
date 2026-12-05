@@ -63,13 +63,18 @@ def encode_function_annotations(
         descriptions, starts, ends = zip(
             *[(anot.label, anot.start, anot.end) for anot in ra_annotations]
         )
+        # The tokenizer drops every annotation unless it is given the annotated residues,
+        # which it checks against `sequence`. User annotations carry only positions, so take
+        # the residues from the sequence itself.
+        residues = tuple(sequence[start - 1 : end] for start, end in zip(starts, ends))
     else:
-        descriptions = starts = ends = None
+        descriptions = starts = ends = residues = None
     ra_tokens = residue_annotations_tokenizer.tokenize(
         {
             "interpro_site_descriptions": descriptions,
             "interpro_site_starts": starts,
             "interpro_site_ends": ends,
+            "interpro_site_residues": residues,
         },
         sequence=sequence,
         fail_on_mismatch=True,
