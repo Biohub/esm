@@ -281,7 +281,10 @@ class ConfidenceHead(nn.Module):
         # extra fp32 pair allocation.
         with torch.amp.autocast("cuda", enabled=pair.is_cuda, dtype=torch.bfloat16):
             pair_delta = self.folding_trunk(pair, pair_attention_mask=pair_mask)
-        pair.add_(pair_delta.float())
+        if torch.is_grad_enabled():
+            pair = pair + pair_delta.float()
+        else:
+            pair.add_(pair_delta.float())
         del pair_delta
         single = self.row_attention_pooling(pair, mask)
         if not _memory_big(self):
