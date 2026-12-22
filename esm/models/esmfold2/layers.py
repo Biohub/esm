@@ -2831,11 +2831,10 @@ class DiffusionStructureHead(nn.Module):
         state before every denoiser call, so ranks that each run the sampler
         condition on one state.
 
-        ``num_sampling_steps`` is the number of denoising steps actually run.
+        ``num_sampling_steps`` is the number of denoising steps before truncation.
         When ``max_inference_sigma`` is set, the Karras schedule built with
-        ``num_sampling_steps`` entries would lose its high-σ tail to the cap,
-        so we inflate the underlying schedule length here to land back at the
-        requested step count post-truncation.
+        ``num_sampling_steps`` loses its high-σ tail to the cap, and we
+        prepend the cap to the remaining schedule.
         """
         n_atoms = tok_idx.shape[1]
         device = s_inputs.device

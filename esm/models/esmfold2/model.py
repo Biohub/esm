@@ -751,7 +751,7 @@ class EsmFold2Model(HubPreTrainedModel):
       parallel structure samples; the confidence head re-runs once per
       sample, so memory scales linearly. Pass ``1`` for cheap inference.
     * ``num_sampling_steps`` (default ``config.structure_head.inference_num_steps``):
-      diffusion ODE solver steps. Lower for speed, higher for quality.
+      diffusion ODE solver steps before truncation. Lower for speed, higher for quality.
     * ``noise_scale`` / ``step_scale`` / ``max_inference_sigma``: sampler
       overrides, forwarded to ``DiffusionStructureHead.sample``. The two scales
       default to ``config.structure_head``; the sigma cap truncates the schedule.
