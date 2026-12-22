@@ -39,15 +39,16 @@ def _as_index(indices: Sequence[int] | np.ndarray | slice) -> np.ndarray | slice
 
 
 def a3m_deletion_counts(seq: str) -> np.ndarray:
-    """Per-match-column count of preceding a3m insertions (lowercase letters / ``.``).
+    """Per-match-column count of preceding inserted residues (lowercase letters).
 
     Each insertion run is accumulated into the next match column. Vectorized over the
-    sequence: encode to bytes, mask insertions, and difference their cumsum at the
-    match positions. Returns an int array of length = number of match columns.
+    sequence: encode to bytes, count lowercase insertions, and difference their
+    cumsum at match positions. Returns an int array of length = number of match columns.
     """
     codes = np.frombuffer(seq.encode("ascii"), dtype=np.uint8)
-    is_insertion = ((codes >= ord("a")) & (codes <= ord("z"))) | (codes == ord("."))
-    insertions_before = np.concatenate(([0], np.cumsum(is_insertion)))
+    is_residue_insertion = (codes >= ord("a")) & (codes <= ord("z"))
+    is_insertion = is_residue_insertion | (codes == ord("."))
+    insertions_before = np.concatenate(([0], np.cumsum(is_residue_insertion)))
     match_positions = np.nonzero(~is_insertion)[0]
     return np.diff(insertions_before[match_positions], prepend=0)
 

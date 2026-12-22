@@ -29,9 +29,9 @@ def _write_a3m(path, gz: bool):
 def _naive_deletion_counts(seq: str) -> list[int]:
     out, ins = [], 0
     for ch in seq:
-        if ch == "." or ch.islower():
+        if ch.islower():
             ins += 1
-        else:
+        elif ch != ".":
             out.append(ins)
             ins = 0
     return out

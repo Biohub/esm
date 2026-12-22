@@ -44,9 +44,9 @@ def msa_to_res_type_and_deletions(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Convert an :class:`MSA` to ``(res_type[M, L], deletion_count[M, L])``.
 
-    Handles a3m insertion convention: lowercase letters and ``.`` are
-    insertions and are not emitted; their count is accumulated into the
-    next non-insertion position's deletion value. ``L`` is the query
+    Lowercase letters and ``.`` are removed from the alignment. Lowercase
+    inserted residues are counted in the next match position; dots are gaps
+    and do not contribute to the deletion value. ``L`` is the query
     length after stripping insertions from row 0.
 
     If ``msa.deletions`` is set (e.g. by :meth:`MSA.from_a3m`) it is returned
@@ -65,7 +65,8 @@ def msa_to_res_type_and_deletions(
         ins = 0
         for ch in entry.sequence:
             if is_a3m_insertion(ch):
-                ins += 1
+                if ch != ".":
+                    ins += 1
                 continue
             if col >= L:
                 break
