@@ -472,6 +472,9 @@ class EsmcMultiHeadAttention(nn.Module):
         return self.out_proj(context), None
 
 
+_FlashLengths = tuple[torch.Tensor, int]
+
+
 class EsmcFlashMultiHeadAttention(EsmcMultiHeadAttention):
     """Flash-Attention 2 variant of :class:`EsmcMultiHeadAttention`."""
 
@@ -486,12 +489,13 @@ class EsmcFlashMultiHeadAttention(EsmcMultiHeadAttention):
     def forward(
         self,
         x: torch.Tensor,
-        seq_id: torch.Tensor | None,
+        seq_id: torch.Tensor | _FlashLengths | None,
         output_attentions: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         if not x.is_cuda:
             # Built on CUDA then moved off it: the parent model hands over the
             # batched layout and a padding mask, so the SDPA path applies as is.
+            assert not isinstance(seq_id, tuple)
             return super().forward(x, seq_id, output_attentions=output_attentions)
         if output_attentions:
             raise ValueError(
@@ -499,11 +503,14 @@ class EsmcFlashMultiHeadAttention(EsmcMultiHeadAttention):
                 "attn_implementation='flash_attention_2'. "
                 "Re-load the model with attn_implementation='sdpa' (or 'eager')."
             )
-        assert seq_id is not None and seq_id.dtype == torch.bool
-
-        seqlens = seq_id.sum(dim=-1, dtype=torch.int32)
-        cu_seqlens = F.pad(torch.cumsum(seqlens, dim=0, dtype=torch.int32), (1, 0))
-        max_seqlen = int(seqlens.max().item())
+        if isinstance(seq_id, tuple):
+            cu_seqlens, max_seqlen = seq_id
+        else:
+            # Direct block callers can still pass a padding mask.
+            assert seq_id is not None and seq_id.dtype == torch.bool
+            seqlens = seq_id.sum(dim=-1, dtype=torch.int32)
+            cu_seqlens = F.pad(torch.cumsum(seqlens, dim=0, dtype=torch.int32), (1, 0))
+            max_seqlen = int(seqlens.max().item())
 
         qkv = self.layernorm_qkv(x)
         q, k, v = torch.chunk(qkv, 3, dim=-1)
@@ -584,7 +591,7 @@ class EsmcUnifiedTransformerBlock(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        sequence_id: torch.Tensor | None,
+        sequence_id: torch.Tensor | _FlashLengths | None,
         output_attentions: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         """
@@ -592,11 +599,9 @@ class EsmcUnifiedTransformerBlock(nn.Module):
         ----------
         x : torch.Tensor
             Input of shape ``(batch, seq_len, d_model)``.
-        sequence_id : torch.Tensor | None
-            Chain-ID tensor used to restrict attention to tokens within the
-            same chain. SDPA blocks accept an integer tensor (``-1`` marks
-            padding); the flash-attn block takes a ``bool`` padding mask - the
-            caller selects which. ``None`` skips chain-aware masking (fast path).
+        sequence_id : torch.Tensor | _FlashLengths | None
+            SDPA attention mask or ``None``. FlashAttention accepts
+            ``(cu_seqlens, max_seqlen)`` from unpadding or a boolean padding mask.
         output_attentions : bool
             When ``True``, also returns the per-head attention weights.
         """
@@ -669,7 +674,7 @@ class EsmcTransformerStack(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        sequence_id: torch.Tensor | None = None,
+        sequence_id: torch.Tensor | _FlashLengths | None = None,
         layers_to_collect: list[int] | None = None,
         output_attentions: bool = False,
     ) -> tuple[
@@ -684,8 +689,8 @@ class EsmcTransformerStack(nn.Module):
         ----------
         x : torch.Tensor
             Input of shape ``(batch, seq_len, d_model)``.
-        sequence_id : torch.Tensor | None
-            Optional chain-id tensor forwarded to each block.
+        sequence_id : torch.Tensor | _FlashLengths | None
+            Attention mask or packed sequence lengths forwarded to each block.
         layers_to_collect : list[int] | None
             Layer indices (0-based pre-block inputs plus ``n_layers`` for the
             post-norm output) whose hidden states should be returned.
