@@ -455,6 +455,7 @@ class EsmcModel(EsmcPreTrainedModel):
         x = self.embed(input_ids)
         b, l_ = x.shape[:2]
 
+        indices = None
         if self._use_flash_attn:
             if sequence_id is not None and (sequence_id > 0).any():
                 raise ValueError(
@@ -464,17 +465,13 @@ class EsmcModel(EsmcPreTrainedModel):
                     "'eager') for chain-aware attention masking."
                 )
             assert unpad_input is not None
-            x, indices, *_ = unpad_input(x, bool_mask)
-        else:
-            indices = None
-
-        # One of chain ids or padding decides the mask, never both - the same
-        # split `transformers` makes. Chain ids compare query against key;
-        # padding hides a key from every query, so it broadcasts over the query
-        # axis. ``True`` means attend.
-        if self._use_flash_attn:
-            trans_seq_id = bool_mask
+            assert bool_mask.dtype == torch.bool
+            x, indices, cu_seqlens, max_seqlen, *_ = unpad_input(x, bool_mask)
+            # Reuse the packed layout so each block avoids a CUDA scalar read.
+            trans_seq_id = (cu_seqlens, max_seqlen)
         elif user_supplied_sequence_id:
+            # Chain ids compare query against key. Padding alone masks keys
+            # across all queries. In both cases, True means attend.
             assert sequence_id is not None
             trans_seq_id = (
                 sequence_id.unsqueeze(-1) == sequence_id.unsqueeze(-2)
