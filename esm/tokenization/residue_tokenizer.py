@@ -39,7 +39,10 @@ class ResidueAnnotationsTokenizer(EsmTokenizerBase):
         return labels
 
     def _description2id(self, description: str) -> int | None:
-        label = self._description2label.get(description)
+        # Accept a raw InterPro site description (e.g. "ATP binding site") or a label that is
+        # already cleaned (e.g. "atp binding site"), which is what `_labels`, the vocabulary
+        # and the decoder use.
+        label = self._description2label.get(description, description)
         return self._label2id.get(label)
 
     @cached_property
